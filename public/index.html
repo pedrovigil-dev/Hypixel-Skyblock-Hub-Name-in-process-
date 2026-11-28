@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="page.title">SkyBlock Hub — Events, Elections and Dwarven Mines</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..750&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+            <path d="M16 2L29 9.5V22.5L16 30L3 22.5V9.5L16 2Z" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M16 7L24 11.5V20.5L16 25L8 20.5V11.5L16 7Z" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">SkyBlock Hub</h1>
+        </div>
+      </div>
+
+      <div class="hud-pills">
+        <div class="hud-pill" id="hud-clock">
+          <span class="pill-label" data-i18n="hud.clock">SkyBlock Clock</span>
+          <span class="pill-value mono" id="sb-clock-text">Loading…</span>
+        </div>
+        <div class="hud-pill" id="hud-api-status">
+          <span class="status-dot" id="api-status-dot"></span>
+          <span class="pill-value" id="api-status-text">Connecting to Hypixel…</span>
+        </div>
+        <select id="lang-switcher" class="lang-select" data-i18n-aria-label="hud.language" aria-label="Language">
+          <option value="en" lang="en">English</option>
+          <option value="es" lang="es">Español</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" id="btn-notify-toggle" data-i18n-title="hud.notifyHint" title="Browser alerts for Dark Auction and 2x Powder">
+          <span id="notify-icon"></span>
+          <span id="notify-label">Alerts: OFF</span>
+        </button>
+        <button class="btn btn-primary btn-sm" id="btn-refresh" data-i18n="hud.refresh">Refresh</button>
+      </div>
+    </div>
+
+    <nav class="nav-bar" data-i18n-aria-label="nav.sections" aria-label="Main sections">
+      <div class="container nav-inner">
+        <button class="nav-tab active" data-tab="overview" data-i18n="nav.overview">Live Overview</button>
+        <button class="nav-tab" data-tab="events" data-i18n="nav.events">Events & Calendar</button>
+        <button class="nav-tab" data-tab="mayors" data-i18n="nav.mayors">Mayors & Elections</button>
+        <button class="nav-tab" data-tab="dwarven">
+          <span data-i18n="nav.dwarven">Dwarven Mines</span>
+          <span class="nav-count" id="nav-dwarven-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="economy" data-i18n="nav.economy">Bazaar, Flipper & Fire Sales</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- Shown when Hypixel is unavailable -->
+    <div class="alert-banner hidden" id="api-warning-banner"></div>
+
+    <!-- Overview -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="hero-grid">
+        <article class="card card-clock">
+          <div class="card-header">
+            <span class="card-label" data-i18n="hud.clock">SkyBlock Clock</span>
+            <span class="mono muted" id="overview-real-time">--:--:--</span>
+          </div>
+          <h2 class="sb-date-headline" id="overview-sb-date">Year -- · --</h2>
+          <p class="muted" id="overview-sb-sub">Loading…</p>
+          <div class="progress-wrap">
+            <div class="progress-labels">
+              <span data-i18n="overview.yearProgress">SkyBlock year progress</span>
+              <span class="mono" id="overview-year-pct">0%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill fill-gold" id="overview-year-bar"></div></div>
+          </div>
+        </article>
+
+        <article class="card card-mayor-mini" id="overview-mayor-card">
+          <div class="card-header">
+            <span class="card-label" data-i18n="overview.currentMayor">Current Mayor</span>
+            <button class="link-btn" data-goto="mayors" data-i18n="overview.seeElections">View elections →</button>
+          </div>
+          <div id="overview-mayor-body" class="loading-text">Loading current mayor…</div>
+        </article>
+
+        <article class="card card-dwarven-mini">
+          <div class="card-header">
+            <span class="card-label">Dwarven Mines</span>
+            <button class="link-btn" data-goto="dwarven" data-i18n="overview.openTracker">Open tracker →</button>
+          </div>
+          <div id="overview-dwarven-body"></div>
+        </article>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h2 data-i18n="overview.eventsTitle">Active & Upcoming Events</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" data-goto="events" data-i18n="overview.fullCalendar">Full calendar</button>
+      </div>
+      <div class="events-grid event-agenda" id="overview-events-grid"></div>
+    </section>
+
+    <!-- Events and calendar -->
+    <section class="tab-panel" id="tab-events">
+      <div class="section-header">
+        <div>
+          <h2 data-i18n="events.allTitle">All SkyBlock Events</h2>
+          <p class="muted" data-i18n="events.allSub">Live countdowns with exact timestamps in your local timezone.</p>
+        </div>
+        <div class="filter-group" id="event-category-filters">
+          <button class="chip active" data-cat="all" data-i18n="events.filterAll">All</button>
+          <button class="chip" data-cat="active" data-i18n="events.filterActive">Active Only</button>
+          <button class="chip" data-cat="Horario" data-i18n="events.filterHourly">Hourly</button>
+          <button class="chip" data-cat="Dwarven Mines" data-i18n="events.filterDwarven">Dwarven</button>
+          <button class="chip" data-cat="Estacional" data-i18n="events.filterSeasonal">Seasonal</button>
+        </div>
+      </div>
+
+      <div class="events-grid event-agenda" id="all-events-grid"></div>
+
+      <div class="section-header mt-lg">
+        <div>
+          <h2><span data-i18n="events.calTitle">Year Calendar</span> <span id="calendar-year-num">--</span></h2>
+          <p class="muted" data-i18n="events.calSub">Each month lasts 31 SkyBlock days (10h 20m IRL). A full year lasts 5 days and 4 hours.</p>
+        </div>
+      </div>
+      <div class="calendar-grid" id="year-calendar-grid"></div>
+    </section>
+
+    <!-- Mayors and elections -->
+    <section class="tab-panel" id="tab-mayors">
+      <div class="mayors-layout">
+        <div class="card" id="mayor-detail-card">
+          <div class="card-header">
+            <span class="tag tag-purple" data-i18n="mayors.govBadge">Current Administration</span>
+            <span class="mono muted" id="election-updated">--</span>
+          </div>
+          <div id="mayor-detail-body" class="loading-text">Loading current mayor…</div>
+        </div>
+
+        <div class="card" id="election-candidates-card">
+          <div class="card-header">
+            <span class="tag tag-gold" id="election-year-badge">Elections</span>
+            <span class="mono muted" id="election-total-votes">--</span>
+          </div>
+          <div id="election-candidates-body" class="loading-text">Loading candidates…</div>
+        </div>
+      </div>
+
+      <div class="section-header mt-lg">
+        <div>
+          <h2 data-i18n="mayors.encTitle">Mayor Encyclopedia</h2>
+          <p class="muted" data-i18n="mayors.encSub">Click any mayor to inspect all their Mayor perks and what they grant as 2nd-place Minister.</p>
+        </div>
+      </div>
+      <div class="catalog-grid" id="mayors-encyclopedia"></div>
+    </section>
+
+    <!-- Server tracker -->
+    <section class="tab-panel" id="tab-dwarven">
+      <div class="info-callout">
+        <div class="callout-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+        </div>
+        <div>
+          <strong data-i18n="dwarven.calloutTitle">Why are per-server events crowd-sourced by players & mods?</strong>
+          <p data-i18n-html="dwarven.calloutBody">Hypixel’s public API does not expose which event is active inside each individual mini-server (<code>mini142A</code>, <code>mega18B</code>, etc.) because each instance runs an independent 20-minute cycle. Check live community lobbies, confirm them, or connect mods via webhook.</p>
+        </div>
+      </div>
+
+      <div class="dwarven-toolbar">
+        <div class="filter-row">
+          <div class="filter-group" id="dwarven-zone-filters">
+            <button class="chip active" data-zone="all" data-i18n="dwarven.allZones">All Zones</button>
+            <button class="chip" data-zone="dwarven_mines">Dwarven Mines</button>
+            <button class="chip" data-zone="crystal_hollows">Crystal Hollows</button>
+          </div>
+          <div class="filter-group" id="dwarven-event-filters">
+            <button class="chip active" data-event="all" data-i18n="dwarven.allEvents">All Events</button>
+            <button class="chip" data-event="2x_powder">2x Powder</button>
+            <button class="chip" data-event="gone_with_the_wind">Gone With The Wind</button>
+            <button class="chip" data-event="better_together">Better Together</button>
+            <button class="chip" data-event="raffle">Raffle</button>
+            <button class="chip" data-event="goblin_raid">Goblin Raid</button>
+            <button class="chip" data-event="mithril_gourmand">Mithril Gourmand</button>
+          </div>
+        </div>
+        <div class="action-row">
+          <input type="search" id="dwarven-search" class="input-search" data-i18n-placeholder="dwarven.searchPlaceholder" placeholder="Search server (e.g. mini142)..." />
+          <button class="btn btn-primary" id="btn-open-report" data-i18n="dwarven.reportServer">+ Report Server</button>
+          <button class="btn btn-ghost btn-sm" id="btn-toggle-demo" data-i18n="dwarven.loadDemo">Load demo reports</button>
+        </div>
+      </div>
+
+      <div class="lobbies-grid" id="dwarven-lobbies-grid"></div>
+
+      <div class="card mt-lg">
+        <div class="card-header">
+          <span class="tag tag-mithril">Webhook / Mods</span>
+          <span class="mono muted">POST /api/lobbies/report</span>
+        </div>
+        <h3 data-i18n="dwarven.webhookTitle">Auto-report from Minecraft (ChatTriggers) or scripts</h3>
+        <p class="muted" data-i18n="dwarven.webhookSub">Any client inside a Dwarven Mines lobby can automatically push Tab/Scoreboard events here:</p>
+        <pre class="code-block" id="webhook-snippet"></pre>
+      </div>
+    </section>
+
+    <!-- Economy -->
+    <section class="tab-panel" id="tab-economy">
+      <div class="section-header">
+        <div>
+          <h2 data-i18n="economy.flipperTitle">Bazaar Item Flipper</h2>
+          <p class="muted" data-i18n="economy.flipperSub">Find real spreads (Buy Order → Sell Offer) after Bazaar taxes and weekly liquidity filters.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-refresh-flips" data-i18n="economy.recalculate">Recalculate Flips</button>
+      </div>
+
+      <div class="card flipper-controls-card">
+        <div class="flipper-controls">
+          <label class="field">
+            <span data-i18n="economy.budget">Budget (coins)</span>
+            <select id="flip-budget">
+              <option value="1000000">1,000,000 (1M)</option>
+              <option value="5000000">5,000,000 (5M)</option>
+              <option value="10000000" selected>10,000,000 (10M)</option>
+              <option value="50000000">50,000,000 (50M)</option>
+              <option value="100000000">100,000,000 (100M)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="economy.tax">Bazaar Tax</span>
+            <select id="flip-tax">
+              <option value="0.0125" selected data-i18n="economy.taxStd">1.25% (Standard)</option>
+              <option value="0.01125" data-i18n="economy.tax1">1.125% (Bazaar Flipper I)</option>
+              <option value="0.01" data-i18n="economy.tax2">1.0% (Bazaar Flipper II)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="economy.minVol">Min 7d volume</span>
+            <select id="flip-volume">
+              <option value="1000">1,000+</option>
+              <option value="5000" selected>5,000+</option>
+              <option value="25000">25,000+</option>
+              <option value="100000">100,000+</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="economy.sortBy">Sort by</span>
+            <select id="flip-sort">
+              <option value="profit" selected data-i18n="economy.sortProfit">Est. profit / cycle</option>
+              <option value="margin" data-i18n="economy.sortMargin">Highest margin / unit</option>
+              <option value="roi" data-i18n="economy.sortRoi">Highest % ROI</option>
+              <option value="volume" data-i18n="economy.sortVolume">Highest liquidity (7d)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="economy.searchItem">Search item</span>
+            <input type="search" id="flip-search" data-i18n-placeholder="economy.searchPlaceholder" placeholder="e.g. Enchanted, Mithril..." />
+          </label>
+        </div>
+        <div class="flipper-meta muted" id="flipper-meta">Checking Bazaar prices for flips…</div>
+      </div>
+
+      <div class="table-wrap mt-sm">
+        <table class="flipper-table" data-i18n-aria-label="economy.tableLabel" aria-label="Bazaar flip results">
+          <thead>
+            <tr>
+              <th data-i18n="economy.colItem">Item</th>
+              <th data-i18n="economy.colBuy">Buy Order</th>
+              <th data-i18n="economy.colSell">Sell Offer</th>
+              <th data-i18n="economy.colMargin">Net Margin</th>
+              <th data-i18n="economy.colRoi">ROI</th>
+              <th data-i18n="economy.colVol">7d Volume</th>
+              <th data-i18n="economy.colQty">Suggested Qty</th>
+              <th data-i18n="economy.colProfit">Est. Profit</th>
+            </tr>
+          </thead>
+          <tbody id="flipper-tbody">
+            <tr><td colspan="8" class="muted" style="text-align:center;padding:24px;">Loading Bazaar flips…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-header mt-lg">
+        <div>
+          <h2 data-i18n="economy.pulseTitle">Bazaar Pulse (Mining, Events & Economy)</h2>
+          <p class="muted" data-i18n="economy.pulseSub">Live Insta-Buy / Insta-Sell prices from Hypixel API v2.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-refresh-bazaar" data-i18n="economy.refreshBazaar">Refresh Bazaar</button>
+      </div>
+      <div class="bazaar-grid" id="bazaar-grid"></div>
+
+      <div class="section-header mt-lg">
+        <div>
+          <h2 data-i18n="economy.fsTitle">Active & Upcoming Fire Sales</h2>
+          <p class="muted" data-i18n="economy.fsSub">Limited-time cosmetics at Elizabeth (Community Center).</p>
+        </div>
+      </div>
+      <div class="events-grid" id="firesales-grid"></div>
+    </section>
+  </main>
+
+  <!-- Report a server event -->
+  <div class="modal-backdrop hidden" id="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="report-modal-title" data-i18n="modal.reportTitle">Report Server Event</h3>
+        <button class="btn-close" id="btn-close-report" data-i18n-aria-label="modal.close" aria-label="Close">&times;</button>
+      </div>
+      <form id="report-form" class="form-stack">
+        <label class="field">
+          <span data-i18n-html="modal.serverId">Server ID (Tab / <code>/loc</code>)</span>
+          <input type="text" id="rep-server-id" data-i18n-placeholder="modal.serverExample" placeholder="e.g. mini142A or mega18B" required minlength="3" maxlength="24" />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span data-i18n="modal.zone">Zone</span>
+            <select id="rep-zone">
+              <option value="dwarven_mines">Dwarven Mines</option>
+              <option value="crystal_hollows">Crystal Hollows</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="modal.activeEvent">Active event</span>
+            <select id="rep-event">
+              <option value="2x_powder">2x Powder</option>
+              <option value="gone_with_the_wind">Gone With The Wind</option>
+              <option value="better_together">Better Together</option>
+              <option value="raffle">Raffle</option>
+              <option value="goblin_raid">Goblin Raid</option>
+              <option value="mithril_gourmand">Mithril Gourmand</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span data-i18n="modal.minutes">Time remaining (minutes)</span>
+            <input type="number" id="rep-minutes" min="1" max="30" value="15" required />
+          </label>
+          <label class="field">
+            <span data-i18n="modal.nick">Your username (optional)</span>
+            <input type="text" id="rep-nick" data-i18n-placeholder="modal.nickExample" placeholder="Player" maxlength="24" />
+          </label>
+        </div>
+        <label class="field">
+          <span data-i18n="modal.note">Note (optional)</span>
+          <input type="text" id="rep-note" data-i18n-placeholder="modal.noteExample" placeholder="e.g. Quiet lobby near Royal Mines" maxlength="120" />
+        </label>
+        <p class="form-error hidden" id="rep-error"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-report" data-i18n="modal.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="modal.publish">Publish Server</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mayor and candidate details -->
+  <div class="modal-backdrop hidden" id="mayor-modal" role="dialog" aria-modal="true" aria-labelledby="mayor-modal-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="mayor-modal-title">Mayor details</h3>
+          <p class="muted" id="mayor-modal-subtitle" style="margin:2px 0 0;font-size:0.82rem;"></p>
+        </div>
+        <button class="btn-close" id="btn-close-mayor" data-i18n-aria-label="modal.close" aria-label="Close">&times;</button>
+      </div>
+      <div id="mayor-modal-body"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-done-mayor" data-i18n="modal.close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
